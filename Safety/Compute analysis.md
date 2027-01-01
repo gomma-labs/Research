@@ -6,89 +6,79 @@ Compute is a hard problem
 We need compute, nvidia, sponsor us
 
 ```terminal
-language: R
-script: # R — Sudoku Solver with Constraint Propagation and Backtracking
+language: Ruby
+script: class SudokuSolver
+  DIGITS = (1..9).to_a.freeze
 
-digits <- 1:9
+  def initialize(puzzle)
+    @board = puzzle.map { |row| row.map(&:to_i) }
+  end
 
-candidates <- function(board, row, col) {
-  box_row <- ((row - 1) %/% 3) * 3 + 1
-  box_col <- ((col - 1) %/% 3) * 3 + 1
+  def candidates(board, row, col)
+    box_row = row / 3 * 3
+    box_col = col / 3 * 3
 
-  box <- as.vector(board[
-    box_row:(box_row + 2),
-    box_col:(box_col + 2)
-  ])
+    box = board[box_row, 3].flat_map { |r| r[box_col, 3] }
+    DIGITS - (board[row] + board.transpose[col] + box)
+  end
 
-  setdiff(digits, c(board[row, ], board[, col], box))
-}
+  def solve(board = @board)
+    loop do
+      empty = []
 
-solve_sudoku <- function(board) {
-  repeat {
-    empty <- which(board == 0, arr.ind = TRUE)
+      9.times do |r|
+        9.times do |c|
+          next unless board[r][c].zero?
 
-    if (nrow(empty) == 0) return(board)
+          options = candidates(board, r, c)
+          return nil if options.empty?
 
-    options <- lapply(seq_len(nrow(empty)), function(i) {
-      candidates(board, empty[i, 1], empty[i, 2])
-    })
+          empty << [r, c, options]
+        end
+      end
 
-    sizes <- lengths(options)
+      return board if empty.empty?
 
-    if (any(sizes == 0)) return(NULL)
+      row, col, options = empty.min_by { |_, _, choices| choices.size }
 
-    best <- which.min(sizes)
-    row <- empty[best, 1]
-    col <- empty[best, 2]
+      if options.size == 1
+        board[row][col] = options.first
+        next
+      end
 
-    if (sizes[best] == 1) {
-      board[row, col] <- options[[best]][1]
-      next
-    }
+      options.each do |number|
+        branch = board.map(&:dup)
+        branch[row][col] = number
+        result = solve(branch)
+        return result if result
+      end
 
-    for (number in options[[best]]) {
-      branch <- board
-      branch[row, col] <- number
+      return nil
+    end
+  end
+end
 
-      result <- solve_sudoku(branch)
-      if (!is.null(result)) return(result)
-    }
+puzzle = %w[
+  100007090
+  030020008
+  009600500
+  005300900
+  010080002
+  600004000
+  300000010
+  040000007
+  007000300
+].map(&:chars)
 
-    return(NULL)
-  }
-}
+start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+solution = SudokuSolver.new(puzzle).solve
 
-puzzle <- matrix(c(
-  1,0,0,0,0,7,0,9,0,
-  0,3,0,0,2,0,0,0,8,
-  0,0,9,6,0,0,5,0,0,
-  0,0,5,3,0,0,9,0,0,
-  0,1,0,0,8,0,0,0,2,
-  6,0,0,0,0,4,0,0,0,
-  3,0,0,0,0,0,0,1,0,
-  0,4,0,0,0,0,0,0,7,
-  0,0,7,0,0,0,3,0,0
-), nrow = 9, byrow = TRUE)
+if solution
+  solution.each { |row| puts row.each_slice(3).map { |s| s.join(" ") }.join(" | ") }
+else
+  puts "No solution found."
+end
 
-elapsed <- system.time({
-  solution <- solve_sudoku(puzzle)
-})
-
-if (is.null(solution)) {
-  cat("No solution found.\n")
-} else {
-  for (row in seq_len(9)) {
-    if (row %in% c(4, 7)) {
-      cat("------+-------+------\n")
-    }
-
-    cat(
-      paste(solution[row, 1:3], collapse = " "), "|",
-      paste(solution[row, 4:6], collapse = " "), "|",
-      paste(solution[row, 7:9], collapse = " "), "\n"
-    )
-  }
-}
-
-cat(sprintf("Execution time: %.4f seconds\n", elapsed["elapsed"]))
+elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
+puts "Execution time: #{format('%.4f', elapsed)} seconds"
 ```
