@@ -6,6 +6,6 @@ Compute is a hard problem
 We need compute, nvidia, sponsor us
 
 ```terminal
-language: ruby
+language: Ruby
 script: print('hello')
 ```
